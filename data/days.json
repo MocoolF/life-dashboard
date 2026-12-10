@@ -159,5 +159,6 @@
  {"date":"2026-12-05","h":{"wake":false,"run":true,"math":true,"nosocial":false,"sleep":false,"planirovanie_do_9_00":true},"done":9,"planned":10,"k":[{"d":true},{"d":true},{"d":false}]},
  {"date":"2026-12-06","h":{"wake":false,"run":true,"math":true,"nosocial":true,"sleep":true,"planirovanie_do_9_00":false},"done":1,"planned":3,"k":[{"d":true},{"d":false},{"d":false}]},
  {"date":"2026-12-07","h":{"wake":false,"run":true,"math":true,"nosocial":false,"sleep":true,"planirovanie_do_9_00":true},"done":11,"planned":15,"k":[{"d":true},{"d":true},{"d":true}]},
- {"date":"2026-12-08","h":{"wake":false,"run":true,"math":true,"nosocial":false,"sleep":false,"planirovanie_do_9_00":false},"done":0,"planned":1,"k":[{"d":true},{"d":false},{"d":false}]}
+ {"date":"2026-12-08","h":{"wake":false,"run":true,"math":true,"nosocial":false,"sleep":false,"planirovanie_do_9_00":false},"done":0,"planned":1,"k":[{"d":true},{"d":false},{"d":false}]},
+ {"date":"2026-12-09","h":{"wake":false,"run":true,"math":false,"nosocial":false,"sleep":false,"planirovanie_do_9_00":false},"k":[{"d":true},{"d":false},{"d":false}]}
 ]
