@@ -29,7 +29,7 @@ const pctS = p => p == null ? '—' : Math.round(p) + '%';
 const plural = (n, f) => { const m = n % 10, h = n % 100;
   return f[(m === 1 && h !== 11) ? 0 : (m >= 2 && m <= 4 && (h < 10 || h >= 20)) ? 1 : 2]; };
 
-const TODAY = iso(new Date());
+let TODAY = iso(new Date());
 
 /* ===================== зоны ===================== */
 // красная < 50, голубая 50–75, зелёная ≥ 75 — как в таблице Глеба
@@ -84,6 +84,8 @@ async function boot() {
   $('#updated').textContent = 'сегодня ' + long(TODAY);
   render();
   if (GH.token) reload();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshToday(); });
+  setInterval(refreshToday, 30_000);
   let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (S.tab === 'dyn') { renderTimeline(); renderKeys(); } }, 120); });
 }
 
@@ -138,9 +140,10 @@ function renderReview() {
 // три задачи на развитие в день: { d: сделано } — сами задачи Глеб ведёт в другом месте. Прошедший день без отметки = 0 из 3
 const KEYS = 3;
 function keyOn(date) {
+  if (date >= TODAY) return null;
   const rec = S.byDate.get(date);
   if (rec?.k) return { d: rec.k.filter(x => x.d).length, t: KEYS, items: rec.k };
-  if (S.kStart && date >= S.kStart && date < TODAY) return { d:0, t:KEYS, items:[], unmarked:true };
+  if (S.kStart && date >= S.kStart) return { d:0, t:KEYS, items:[], unmarked:true };
   return null;
 }
 
@@ -194,7 +197,8 @@ function renderKeys() {
     hl.setAttribute('x', L + i * slot); hl.setAttribute('opacity', 1);
     const v = vals[i];
     let h = `<div class="tip__d">${dayName(dates[i])}</div>`;
-    if (!v) h += `<div class="tip__r"><span class="tip__n">Ключевые задачи</span><b>нет данных</b></div>`;
+    if (dates[i] === TODAY) h += '<div class="tip__miss">День ещё не завершён</div>';
+    else if (!v) h += `<div class="tip__r"><span class="tip__n">Ключевые задачи</span><b>нет данных</b></div>`;
     else {
       h += `<div class="tip__r"><i class="tip__dot" style="background:${zvar(zone(pct(v.d, v.t)))}"></i>
         <span class="tip__n">Ключевые задачи</span><b>${v.d} из ${v.t}</b></div>`;
@@ -273,8 +277,9 @@ function render() {
 /* один день → что о нём известно */
 /* факты дня с учётом правила: привычки ежедневные, прошедший день без отметки = 0 из N */
 function factsOn(date) {
+  if (date >= TODAY) return dayFacts(null);
   const f = dayFacts(S.byDate.get(date));
-  if (!f.hab && S.habStart && date >= S.habStart && date < TODAY) {
+  if (!f.hab && S.habStart && date >= S.habStart) {
     const n = habitCountOn(date);
     f.hab = { d:0, t:n, miss:[], unmarked:true };
   }
@@ -289,7 +294,7 @@ const habitLiveOn = (id, date) => !habitFrom(id) || habitFrom(id) <= date;
 function habitCountOn(date) {
   let best = null, bestDist = Infinity;
   S.days.forEach(r => {
-    if (!r.h || !Object.keys(r.h).length || r.date === date) return;
+    if (!r.h || !Object.keys(r.h).length || r.date === date || r.date >= TODAY) return;
     const dist = Math.abs(Math.round((parse(date) - parse(r.date)) / 864e5));
     if (dist < bestDist || (dist === bestDist && r.date > best.date)) { best = r; bestDist = dist; }
   });
@@ -334,8 +339,7 @@ function fold(dates) {
 function datesOf(a, b) { const out = []; for (let d = a; d <= b; d = addD(d, 1)) out.push(d); return out; }
 
 function elapsedRange() {
-  let to = S.to < TODAY ? S.to : TODAY;
-  if (to === TODAY && !S.byDate.has(TODAY)) to = addD(to, -1);
+  const to = S.to < TODAY ? S.to : addD(TODAY, -1);
   return to < S.from ? null : { from:S.from, to };
 }
 
@@ -367,9 +371,7 @@ function zoneDayCounts(dates, key) {
 }
 
 function greenStreak(key) {
-  const todayFacts = factsOn(TODAY);
-  const todayValue = key === 'hab' ? todayFacts.hab : todayFacts.task;
-  let date = todayValue ? TODAY : addD(TODAY, -1);
+  let date = addD(TODAY, -1);
   let streak = 0;
   while (true) {
     const facts = factsOn(date);
@@ -568,6 +570,7 @@ function tipHtml(r, step, show = ['hab','task']) {
     <span class="tip__n">${name}</span><b>${val}</b></div>`;
   const miss = t => `<div class="tip__miss">${t}</div>`;
   let h = `<div class="tip__d">${r.title}</div>`;
+  if (r.a === TODAY) return h + miss('День ещё не завершён');
 
   if (!show.includes('hab')) ;
   else if (r.hab) {
@@ -619,6 +622,20 @@ function loadDateRange() {
 
 function saveDateRange() {
   try { localStorage.setItem(DATE_RANGE_KEY, JSON.stringify({ from:S.from, to:S.to, preset:S.preset })); } catch {}
+}
+
+function refreshToday() {
+  const date = iso(new Date());
+  if (date === TODAY) return;
+  const previous = TODAY;
+  TODAY = date;
+  const preset = PRESETS.find(p => p[0] === S.preset);
+  if (preset) [S.from, S.to] = preset[2]();
+  if (S.M?.date === previous && !isDirty()) loadMark(TODAY);
+  if (S.H && !isHabitDirty()) loadHabitToday();
+  closeAll(); applyDateLabel();
+  $('#updated').textContent = 'сегодня ' + long(TODAY);
+  render();
 }
 
 function initDate() {
@@ -777,13 +794,11 @@ function loadHabitRange() {
 
 function loadHabitToday() {
   const rec = S.byDate.get(TODAY) || null;
-  const ids = S.habits.filter(h => h.active).map(h => h.id);
+  const ids = S.habits.filter(h => h.active && habitLiveOn(h.id, TODAY)).map(h => h.id);
   if (rec?.h) Object.keys(rec.h).forEach(id => { if (!ids.includes(id)) ids.push(id); });
   const initial = Object.fromEntries(ids.map(id => [id, !!rec?.h?.[id]]));
   S.H = {
-    date: TODAY, rec, ids,
-    h: { ...initial }, initial,
-    initialKnown: Object.fromEntries(ids.map(id => [id, hasOwn(rec?.h, id)]))
+    date: TODAY, ids, h: { ...initial }, initial
   };
 }
 
@@ -801,18 +816,13 @@ function habitPeriod() {
 
 function habitValue(id, date) {
   if (date > TODAY) return 'future';
-  if (date === TODAY && S.H) {
-    if (S.H.initialKnown[id] || S.H.h[id] !== S.H.initial[id]) return S.H.h[id];
-    return null;
-  }
+  if (date === TODAY) return null;
   const rec = S.byDate.get(date);
   return hasOwn(rec?.h, id) ? !!rec.h[id] : null;
 }
 
 function habitStreak(id) {
-  const today = habitValue(id, TODAY);
-  if (today === false) return 0;
-  let date = today === true ? TODAY : addD(TODAY, -1);
+  let date = addD(TODAY, -1);
   let n = 0;
   while (n < 5000 && habitValue(id, date) === true) { n++; date = addD(date, -1); }
   return n;
@@ -836,7 +846,8 @@ function habitCell(id, date) {
   const value = habitValue(id, date);
   const state = value === true ? 'done' : value === false ? 'missed' : value === 'future' ? 'future' : 'unknown';
   const c = el('span', `hcell is-${state}` + (date === TODAY ? ' is-today' : ''));
-  const note = state === 'done' ? 'сделано' : state === 'missed' ? 'не сделано' : state === 'future' ? 'будущий день' : 'нет отметки';
+  const note = date === TODAY ? 'день ещё не завершён'
+    : state === 'done' ? 'сделано' : state === 'missed' ? 'не сделано' : state === 'future' ? 'будущий день' : 'нет отметки';
   c.title = `${long(date)} — ${note}`;
   c.setAttribute('role', 'img');
   c.setAttribute('aria-label', c.title);
@@ -888,7 +899,8 @@ function renderHabitSaveBar() {
   const dirty = isHabitDirty();
   bar.hidden = !dirty;
   if (!dirty) return;
-  const status = '<b>Есть несохранённая отметка за сегодня</b>';
+  const dateLabel = H.date === TODAY ? 'сегодня' : long(H.date);
+  const status = `<b>Есть несохранённые отметки за ${dateLabel}</b>`;
   bar.append(el('span','savebar__t', status));
   const save = el('button','btn btn--primary', GH.token ? 'Сохранить' : 'Нужен ключ');
   save.onclick = () => saveHabitToday(save);
@@ -901,10 +913,12 @@ function habitRangeLabel(from, to) {
 }
 
 function renderHabits() {
-  if (!S.H || S.H.date !== TODAY) loadHabitToday();
+  if (!S.H) loadHabitToday();
+  const H = S.H;
+  const markDate = H.date === TODAY ? 'сегодня' : long(H.date);
   renderHabitPeriods();
   const box = $('#habitCards'); box.innerHTML = '';
-  const habits = S.habits.filter(h => h.active);
+  const habits = S.habits.filter(h => h.active && H.ids.includes(h.id));
   if (!habits.length) box.append(el('div','card habit-empty','Нет активных привычек. Добавь их на листе «Отметить».'));
   const period = habitPeriod();
   habits.forEach((habit, index) => {
@@ -919,12 +933,16 @@ function renderHabits() {
     streakNode.setAttribute('aria-label', `Серия: ${streakText}`);
     streakNode.title = streakNode.getAttribute('aria-label');
     meta.append(streakNode);
-    const todayOn = !!S.H.h[habit.id];
+    const todayOn = !!H.h[habit.id];
     const today = el('button','hcard__today' + (todayOn ? ' on' : ''), `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>`);
     today.setAttribute('aria-pressed', todayOn);
-    today.setAttribute('aria-label', `${habit.name}: ${todayOn ? 'сделано сегодня' : 'отметить сделанной сегодня'}`);
-    today.title = todayOn ? 'Сделано сегодня' : 'Отметить сегодня';
-    today.onclick = () => { S.H.h[habit.id] = !S.H.h[habit.id]; renderHabits(); };
+    today.title = `${todayOn ? 'Сделано' : 'Отметить'} ${markDate}`;
+    today.setAttribute('aria-label', `${habit.name}: ${today.title}`);
+    today.onclick = () => {
+      H.h[habit.id] = !H.h[habit.id];
+      if (H.date !== TODAY && !isHabitDirty()) loadHabitToday();
+      renderHabits();
+    };
     head.append(identity, meta, today);
     card.append(head, el('div','hcard__range', `${habitRangeLabel(period.from, period.to)} · одна клетка — один день`), habitHeatmap(habit.id, period));
     box.append(card);
@@ -936,26 +954,26 @@ function renderHabits() {
 }
 
 async function saveHabitToday(btn) {
-  if (iso(new Date()) !== TODAY) { toast('Наступил новый день — обнови страницу перед сохранением'); return; }
   if (!GH.token) { toast('Подключи ключ доступа на листе «Отметить», затем вернись сюда'); return; }
   const H = S.H;
-  const active = S.habits.filter(h => h.active).map(h => h.id);
+  const date = H.date;
+  const active = S.habits.filter(h => h.active && habitLiveOn(h.id, date)).map(h => h.id);
   const changed = new Set(H.ids.filter(id => H.h[id] !== H.initial[id]));
   const done = active.filter(id => H.h[id]).length;
-  const msg = `${short(TODAY)} · привычки ${done}/${active.length}`;
+  const msg = `${short(date)} · привычки ${done}/${active.length}`;
   try {
     busy(btn, true);
     $$('#habitCards .hcard__today').forEach(b => b.disabled = true);
     const next = await ghSave(FILES.days, days => {
-      const old = days.find(d => d.date === TODAY) || {};
+      const old = days.find(d => d.date === date) || {};
       const h = { ...(old.h || {}) };
       changed.forEach(id => { h[id] = !!H.h[id]; });
       active.forEach(id => { if (!hasOwn(h, id)) h[id] = false; });   // невыполненные тоже пишем — иначе день считается из отмеченных
-      const rec = { date:TODAY, ...old, h };
-      return [...days.filter(d => d.date !== TODAY), rec].sort((a,b) => a.date.localeCompare(b.date));
+      const rec = { date, ...old, h };
+      return [...days.filter(d => d.date !== date), rec].sort((a,b) => a.date.localeCompare(b.date));
     }, msg);
     setData(S.habits, next);
-    if (S.M?.date === TODAY && !isDirty()) loadMark(TODAY);
+    if (S.M?.date === date && !isDirty()) loadMark(date);
     loadHabitToday(); renderHabits();
     toast('Сохранено: ' + msg);
   } catch (e) {
@@ -1116,8 +1134,9 @@ function renderSaveBar() {
   const M = S.M;
   const bar = $('#saveBar'); bar.innerHTML = '';
   const known = M.rec && (M.rec.h || M.rec.k || M.rec.planned != null);
+  const saved = M.date === TODAY ? 'Сохранено за сегодня · в статистике после полуночи' : 'День сохранён';
   bar.append(el('span','savebar__t', isDirty() ? '<b>Есть несохранённые изменения</b>'
-    : known ? 'День сохранён' : 'День ещё не отмечен'));
+    : known ? saved : 'День ещё не отмечен'));
   const save = el('button','btn btn--primary','Сохранить');
   save.disabled = !isDirty();
   save.onclick = () => saveDay(save);

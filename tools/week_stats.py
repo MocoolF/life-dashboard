@@ -5,6 +5,7 @@
     python3 tools/week_stats.py 2026-10-12   # неделя с этого понедельника
 
 Правила (как в assets/app.js):
+- в статистику входят только завершённые дни;
 - привычки ежедневные: сумма выполненных ÷ сумма привычек за неделю; прошедший день без отметки `h`
   (начиная с первого дня учёта привычек, до сегодня не включая) = 0 из N, N — размер списка на тот день;
 - задачи: сумма сделанного ÷ сумма поставленного; `planned: 0` = день не распланирован = 0 из 1;
@@ -42,20 +43,24 @@ def habit_count_on(days, habits, date):
 
 def week(days, habits, start):
     dates = [(start + dt.timedelta(i)).isoformat() for i in range(7)]
+    today = dt.date.today().isoformat()
+    days = {d: r for d, r in days.items() if d < today}
     hab_start = min((d for d, r in days.items() if r.get('h')), default=None)
     k_start = min((d for d, r in days.items() if r.get('k')), default=None)
     kd = kt = k_unmarked = 0
-    today = dt.date.today().isoformat()
     unmarked = 0
     hd = ht = td = tt = noplan = 0
     per_day, per_habit = [], {}
     for i, d in enumerate(dates):
         r = days.get(d)
         row = {'date': d, 'wd': WD[i], 'habits': None, 'tasks': None, 'keys': None}
+        if d >= today:
+            per_day.append(row)
+            continue
         if r and r.get('k'):
             n = sum(1 for x in r['k'] if x.get('d')); kd += n; kt += 3
             row['keys'] = {'done': n, 'of': 3, 'items': r['k']}
-        elif k_start and k_start <= d < today:
+        elif k_start and k_start <= d:
             kt += 3; k_unmarked += 1
             row['keys'] = {'done': 0, 'of': 3, 'unmarked': True}
         if r and r.get('h'):
@@ -64,7 +69,7 @@ def week(days, habits, start):
             row['habits'] = {'done': dd, 'of': t, 'pct': pct(dd, t)}
             for k, v in r['h'].items():
                 s = per_habit.setdefault(k, [0, 0]); s[0] += v; s[1] += 1
-        elif hab_start and hab_start <= d < today:      # не отметил = 0 из N
+        elif hab_start and hab_start <= d:      # не отметил = 0 из N
             t = habit_count_on(days, habits, d)
             ht += t; unmarked += 1
             row['habits'] = {'done': 0, 'of': t, 'pct': 0.0, 'unmarked': True}
