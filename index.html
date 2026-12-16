@@ -16,8 +16,8 @@
 <title>bobrov.dashbord</title>
 <link rel="preload" href="assets/fonts/Involve-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/Involve-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/style.css?v=d84ee68a">
-<link rel="stylesheet" href="assets/olmat.css?v=d84ee68a">
+<link rel="stylesheet" href="assets/style.css?v=12d6f8a7">
+<link rel="stylesheet" href="assets/olmat.css?v=12d6f8a7">
 </head>
 <body>
 
@@ -102,7 +102,7 @@
 
   <footer class="foot">
     Зоны: красная — меньше 50%, голубая — 50–75%, зелёная — 75% и выше
-    · <span id="build">сборка 16.12 21:39 · d84ee68a</span>
+    · <span id="build">сборка 16.12 21:47 · 12d6f8a7</span>
   </footer>
 </main>
 
@@ -175,12 +175,17 @@
   </section>
   <section id="olm-events" class="card" aria-label="Следующие олимпиады" hidden></section>
   <section id="olm-schedule" aria-labelledby="olm-schedule-title" hidden>
-    <header class="olm-heading"><div><h2 id="olm-schedule-title">Расписание по неделям</h2>
-      <p class="olm-muted">База на полную неделю — 35 часов и 4 вебинара.</p></div></header>
+    <header class="olm-heading"><h2 id="olm-schedule-title">Расписание по неделям</h2></header>
     <div id="olm-weeks" class="olm-weeks"></div>
   </section>
-  <section id="olm-archive" class="card" aria-label="ДЗ из архива" hidden></section>
-  <section id="olm-storage" class="card" aria-label="Хранение данных" hidden></section>
+  <details id="olm-archive" class="card olm-secondary" hidden>
+    <summary>ДЗ из архива</summary>
+    <div class="olm-secondary-body"></div>
+  </details>
+  <details id="olm-storage" class="card olm-secondary" hidden>
+    <summary>Данные и резервная копия</summary>
+    <div class="olm-secondary-body"></div>
+  </details>
   <section id="olm-conflicts" class="card" aria-label="Расхождения в данных" hidden></section>
   <dialog id="olm-dialog" class="olm-dialog" aria-labelledby="olm-dialog-title"></dialog>
   <input type="file" id="olm-file" accept=".json,application/json" hidden>
@@ -188,7 +193,7 @@
 
 <div class="tip" id="tip" hidden></div>
 
-<script src="assets/olmat.js?v=d84ee68a"></script>
-<script src="assets/app.js?v=d84ee68a"></script>
+<script src="assets/olmat.js?v=12d6f8a7"></script>
+<script src="assets/app.js?v=12d6f8a7"></script>
 </body>
 </html>

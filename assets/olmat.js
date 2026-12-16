@@ -315,14 +315,17 @@ const Olmat = (() => {
     const webinars = webinarCounts(weekFrom, weekTo);
     const total = measure(START, END);
     const plan = weekFrom > '2027-01-03' ? Math.max(4, webinars.planned) : webinars.planned;
-    const tile = (label, value, hint) => '<div class="olm-stat"><span>' + label + '</span><strong>' + value + '</strong><small>' + hint + '</small></div>';
+    const tile = (label, value, attrs = '') => '<div class="olm-stat" ' + attrs + '><span>' + label + '</span><strong>' + value + '</strong></div>';
     place('olm-stats').innerHTML = [
-      tile('Часы за неделю', fmtHours(weekly.known ? weekly.total : null) + ' <sub>/ 56 ч</sub>', 'Минимум 21 ч · база 35 ч'),
-      tile('Среднее за день', fmtHours(range.known ? range.total / range.known : null) + (range.known ? ' <sub>ч</sub>' : ''), 'Дней с отметками: ' + range.known),
-      tile('Вебинары за неделю', webinars.studied + ' <sub>/ ' + plan + '</sub>', webinars.extra ? 'Сверх плана: ' + webinars.extra : weekName(weekFrom, weekTo)),
-      tile('Всего с 22 ноября', fmtHours(total.total) + ' <sub>ч</sub>', 'Дней с отметками: ' + total.known),
-      tile('Дни по нормам', '<span class="olm-thresholds">' + range.counts.map((n, i) =>
-        '<b style="--olm-norm:' + NORMS[i].color + '">' + n + '<small>' + NORMS[i].hours + '+ ч</small></b>').join('') + '</span>', weekName(from, to))
+      tile('Часы за неделю', fmtHours(weekly.known ? weekly.total : null) + ' <sub>/ 56 ч</sub>', 'title="Минимум 21 ч, база 35 ч, цель 56 ч"'),
+      tile('Среднее за день', fmtHours(range.known ? range.total / range.known : null) + (range.known ? ' <sub>ч</sub>' : '')),
+      tile('Вебинары за неделю', webinars.studied + ' <sub>/ ' + plan + '</sub>'),
+      tile('Всего с 22 ноября', fmtHours(total.total) + ' <sub>ч</sub>'),
+      tile('Дни по нормам', '<span class="olm-thresholds">' + range.counts.map((n, i) => {
+        const norm = NORMS[i];
+        return '<b title="От ' + norm.hours + ' ч" style="--olm-norm:' + norm.color + '"><span class="olm-sr-only">От '
+          + norm.hours + ' ч — </span>' + n + '</b>';
+      }).join('') + '</span>')
     ].join('');
   }
 
@@ -355,11 +358,12 @@ const Olmat = (() => {
       + [['all','Весь период'],['month','Месяц'],['week','Неделя']].map(([v, name]) => segment('period', name, v, v === state.period)).join('')
       + '</div><div class="quick" role="group" aria-label="Вид графика">'
       + segment('mode','Столбцы','bars',state.mode === 'bars') + segment('mode','Линия','line',state.mode === 'line') + '</div></div></div>'
-      + '<div class="olm-range"><div class="olm-range-nav">'
-      + (state.period === 'all' ? '' : action('previous','‹','aria-label="Предыдущий период"' + (from === START ? ' disabled' : '')))
-      + '<strong>' + weekName(from, to) + '</strong>'
-      + (state.period === 'all' ? '' : action('next','›','aria-label="Следующий период"' + (to === (state.extended ? END : MAIN_END) ? ' disabled' : '')))
-      + '</div><div class="olm-legend">'
+      + '<div class="olm-range">'
+      + (state.period === 'all' ? '' : '<div class="olm-range-nav">'
+        + action('previous','‹','aria-label="Предыдущий период"' + (from === START ? ' disabled' : ''))
+        + '<strong>' + weekName(from, to) + '</strong>'
+        + action('next','›','aria-label="Следующий период"' + (to === (state.extended ? END : MAIN_END) ? ' disabled' : '')) + '</div>')
+      + '<div class="olm-legend">'
       + NORMS.map(norm => '<span style="--olm-norm:' + norm.color + '">' + norm.label + ' · ' + norm.hours + ' ч</span>').join('')
       + '</div></div>'
       + '<div class="olm-plot"><div class="olm-axis" aria-hidden="true"></div><div class="olm-scroll" tabindex="0"'
@@ -467,8 +471,7 @@ const Olmat = (() => {
       highlight.setAttribute('x2', x(index));
       const value = hours[index];
       const norm = NORMS.findLast(item => value >= item.hours);
-      const description = value == null ? 'Часы не внесены' : fmtHours(value) + ' ч · '
-        + (norm ? 'достигнут уровень «' + norm.label + '»' : 'меньше минимума');
+      const description = value == null ? 'Часы не внесены' : fmtHours(value) + ' ч · ' + (norm ? norm.label : 'ниже минимума');
       const events = olympiads().filter(([, event]) => event.date === date).map(([, event]) => event.title);
       place('olm-reading').textContent = long(date) + ' · ' + description + (events.length ? ' · ' + events.join(', ') : '');
       if (scrollToPoint && (x(index) < scroller.scrollLeft + step || x(index) > scroller.scrollLeft + scroller.clientWidth - step)) {
@@ -492,8 +495,8 @@ const Olmat = (() => {
     const section = place('olm-events');
     const events = olympiads().filter(([, item]) => item.date >= TODAY || item.date > (state.extended ? END : MAIN_END));
     section.hidden = false;
-    section.innerHTML = '<div class="olm-heading"><h2>Следующие олимпиады</h2><div class="olm-actions">'
-      + action('extend', state.extended ? 'Горизонт до 14 февраля' : 'Расширить до 14 марта', 'aria-pressed="' + state.extended + '"')
+    section.innerHTML = '<div class="olm-heading"><h2>Олимпиады</h2><div class="olm-actions">'
+      + action('extend', state.extended ? 'До 14 февраля' : 'До 14 марта', 'title="Горизонт графика" aria-pressed="' + state.extended + '"')
       + action('edit-events', 'Изменить даты') + '</div></div>'
       + (events.length ? '<ul class="olm-events-list">' + events.map(([id, item]) =>
         '<li>' + action('event', '<time datetime="' + item.date + '">' + shortDate(item.date) + '</time><strong>' + esc(item.title) + '</strong>',
@@ -509,9 +512,7 @@ const Olmat = (() => {
     const afterPlan = from > '2027-01-03';
     const plan = afterPlan ? Math.max(4, webinars.planned) : webinars.planned;
     const target = dates.length * 5;
-    const status = !hours.known && !webinars.studied ? (from > TODAY ? 'В плане' : 'Ждёт отметок')
-      : hours.total >= target ? 'База выполнена' : 'В работе';
-    return {from, to, dates, hours, webinars, plan, target, status};
+    return {from, to, dates, hours, webinars, plan, target};
   }
 
   function summary(monday) {
@@ -519,9 +520,9 @@ const Olmat = (() => {
     const active = monday === mondayOf(TODAY);
     return '<span class="olm-week-name"><strong>' + weekName(week.from, week.to) + '</strong>'
       + (active ? '<small>Текущая неделя</small>' : '') + '</span>'
-      + '<span class="olm-week-metric"><b>' + fmtHours(week.hours.known ? week.hours.total : null) + ' / ' + week.target + ' ч</b><small>Часы</small></span>'
-      + '<span class="olm-week-metric"><b>' + week.webinars.studied + ' / ' + week.plan + '</b><small>Вебинары</small></span>'
-      + '<span class="olm-week-state' + (week.hours.total >= week.target ? ' is-done' : '') + '">' + week.status + '</span>'
+      + '<span class="olm-week-metrics"><b' + (week.hours.total >= week.target ? ' class="is-done" title="База выполнена"' : '')
+      + '>' + fmtHours(week.hours.known ? week.hours.total : null) + ' / ' + week.target + ' ч</b>'
+      + '<b>' + week.webinars.studied + ' / ' + week.plan + ' <span>веб.</span></b></span>'
       + '<span class="olm-chevron" aria-hidden="true"></span>';
   }
 
@@ -544,26 +545,16 @@ const Olmat = (() => {
     const week = place('olm-weeks').querySelector('[data-week="' + monday + '"]');
     if (!week) return;
     $('summary', week).innerHTML = summary(monday);
-    const foot = $('.olm-week-totals', week);
-    if (foot) foot.innerHTML = weekTotals(monday);
-  }
-
-  function weekTotals(monday) {
-    const {hours, webinars, plan, target, from} = weekInfo(monday);
-    return '<strong>Итог</strong><span>Часы <b>' + fmtHours(hours.known ? hours.total : null) + ' / ' + target + '</b></span>'
-      + '<span>Вебинары <b>' + webinars.studied + ' / ' + plan + '</b></span>'
-      + (from > '2027-01-03' ? '<span>Запланировано <b>' + webinars.planned + ' из 4</b></span>' : '')
-      + (webinars.extra ? '<span>Сверх плана <b>' + webinars.extra + '</b></span>' : '');
   }
 
   function repeatCard(date) {
     const {repeatTopic = '', repeatDone = false} = state.data.days[date] || {};
-    return '<div class="olm-repeat' + (repeatDone ? ' is-done' : '') + '"><label for="olm-topic-' + date + '">'
-      + dayName(date) + '</label><textarea class="inp olm-repeat-topic" id="olm-topic-' + date + '" data-topic="' + date
-      + '" aria-label="Тема повторения за ' + long(date) + '" rows="2" placeholder="Тема повторения" maxlength="200">'
-      + esc(repeatTopic) + '</textarea>'
-      + '<label class="olm-check"><input type="checkbox" data-repeat="' + date + '" aria-label="Повторение за ' + long(date)
-      + '"' + (repeatDone ? ' checked' : '') + '> 15 мин</label></div>';
+    return '<div class="olm-repeat' + (repeatDone ? ' is-done' : '') + '"><div class="olm-repeat-top"><label for="olm-topic-' + date + '">'
+      + dayName(date).split(',')[0] + ' ' + shortDate(date) + '</label><input type="checkbox" data-repeat="' + date
+      + '" aria-label="Повторение за ' + long(date) + '"' + (repeatDone ? ' checked' : '') + '></div>'
+      + '<textarea class="inp olm-repeat-topic" id="olm-topic-' + date + '" data-topic="' + date
+      + '" aria-label="Тема повторения за ' + long(date) + '" rows="2" placeholder="Тема" maxlength="200">'
+      + esc(repeatTopic) + '</textarea></div>';
   }
 
   function workRows(date) {
@@ -581,20 +572,21 @@ const Olmat = (() => {
       const webinar = stage && state.data.webinars[stage.webinar];
       const title = webinar ? '<button type="button" class="olm-link olm-webinar" data-action="webinar" data-id="' + stage.webinar + '">'
         + esc(webinar.title) + '</button>' + (webinar.extra ? '<small class="olm-muted">Сверх плана</small>' : '')
-        : '<span class="olm-muted">Свободно</span>';
+        : '';
       const work = stage ? '<strong class="olm-phase">' + STEPS[stage.kind][0] + '</strong><small>' + STEPS[stage.kind][1] + '</small>'
-        + (stage.originalDate !== date ? '<small>В исходном плане ' + shortDate(stage.originalDate) + '</small>' : '') : '—';
+        + (stage.originalDate !== date ? '<small>В исходном плане ' + shortDate(stage.originalDate) + '</small>' : '') : '';
       const hours = '<label class="olm-hours"><input class="inp" type="text" inputmode="decimal" placeholder="—" maxlength="5"'
         + ' data-hours="' + date + '" aria-label="Часы за ' + long(date) + '" value="' + (day.hours == null ? '' : fmtHours(day.hours)) + '"> ч</label>';
-      const repeat = '<button class="olm-link olm-repeat-link" type="button" data-action="focus-repeat" data-id="' + date + '">'
-        + (day.repeatDone ? 'Отмечено' : '15 мин') + '</button>';
+      const repeat = '<button class="olm-link olm-repeat-link" type="button" data-action="toggle-repeat" data-id="' + date
+        + '" aria-label="Повторение за ' + long(date) + '" aria-pressed="' + !!day.repeatDone + '">'
+        + (day.repeatDone ? 'Готово' : 'Отметить') + '</button>';
       return '<tr class="' + (stage?.doneOn ? 'is-done ' : '') + (first ? 'olm-first' : 'olm-extra-row') + '">'
         + '<td class="olm-date"><time datetime="' + date + '"><b>' + dayName(date).split(',')[0] + '</b><small>' + shortDate(date) + '</small></time></td>'
-        + '<td data-label="Вебинар">' + title + (first ? movedMarkup : '') + '</td><td data-label="Что делать">' + work + '</td>'
+        + '<td>' + title + (first ? movedMarkup : '') + '</td><td>' + work + '</td>'
         + '<td class="olm-table-repeat" data-label="Повторение">' + (first ? repeat : '') + '</td>'
         + '<td class="olm-table-hours" data-label="Факт часов">' + (first ? hours : '') + '</td>'
         + '<td class="olm-check-cell" data-label="Выполнено">' + (stage ? '<input type="checkbox" data-stage="' + id
-          + '" aria-label="' + esc(STEPS[stage.kind][0] + ' · ' + webinar.title + ' · ' + shortDate(date)) + '"' + (stage.doneOn ? ' checked' : '') + '>' : '—') + '</td></tr>';
+          + '" aria-label="' + esc(STEPS[stage.kind][0] + ' · ' + webinar.title + ' · ' + shortDate(date)) + '"' + (stage.doneOn ? ' checked' : '') + '>' : '') + '</td></tr>';
     }).join('');
   }
 
@@ -605,15 +597,13 @@ const Olmat = (() => {
     const body = $('.olm-week-body', details);
     body.innerHTML = '<section><h3 class="olm-section-label">Повторение · 15 минут</h3>'
       + '<div class="olm-repeats" style="--olm-days:' + dates.length + '">' + dates.map(repeatCard).join('') + '</div></section>'
-      + '<section><div class="olm-heading olm-work-title"><h3>Основная работа</h3><div class="olm-actions">'
-      + action('add-webinar','Запланировать','data-id="' + monday + '"')
-      + action('add-extra','+ Сверх плана','data-id="' + monday + '"') + '</div></div>'
+      + '<section><div class="olm-heading olm-work-title"><h3>Вебинары</h3>'
+      + action('add-webinar','+ Вебинар','data-id="' + monday + '"') + '</div>'
       + '<table class="olm-table"><thead><tr><th>Дата</th><th>Вебинар</th><th>Что делать</th><th>Повторение</th>'
       + '<th>Факт часов</th><th>Выполнено</th></tr></thead><tbody>'
       + dates.map(date => (marker && date === NEW_PLAN ? '<tr class="olm-plan-start"><th colspan="6">Новый план · Физтех и Росатом</th></tr>' : '')
         + workRows(date)).join('') + '</tbody></table></section>'
       + '<section class="olm-review"><h3 class="olm-section-label">Итоги недели</h3>'
-      + '<div class="olm-week-totals">' + weekTotals(monday) + '</div>'
       + '<div class="olm-review-fields"><div><h4>Топ-3 ошибки</h4>'
       + [0, 1, 2].map(i => '<label class="olm-error"><span>' + (i + 1) + '</span><input class="inp" data-review="error-' + i
         + '" data-week="' + monday + '" aria-label="Ошибка ' + (i + 1) + '" maxlength="500" value="' + esc(review.errors?.[i] || '') + '"></label>').join('')
@@ -628,7 +618,7 @@ const Olmat = (() => {
     const archive = Object.entries(state.data.webinars).filter(([id, webinar]) => webinar.archive
       || webinar.homework === 'pending' && stageEntries(id).some(([, stage]) => stage.originalDate < NEW_PLAN));
     section.hidden = !archive.length;
-    section.innerHTML = '<div class="olm-heading"><h2>ДЗ из архива</h2></div><ul class="olm-archive-list">'
+    $('.olm-secondary-body', section).innerHTML = '<ul class="olm-archive-list">'
       + archive.map(([id, item]) => '<li>' + action('webinar', esc(item.title), 'data-id="' + id + '"') + '</li>').join('') + '</ul>';
   }
 
@@ -637,13 +627,14 @@ const Olmat = (() => {
     section.hidden = false;
     const dirty = Object.keys(state.pending).length;
     const status = !state.localOK ? 'Браузер не сохранил изменения. Сделай резервную копию JSON.'
-      : state.localError || (dirty ? 'Сохранено в этом браузере. Есть изменения для синхронизации.' : 'Данные доступны в этом браузере.');
-    section.innerHTML = '<div class="olm-heading"><div><h2>Хранение данных</h2><p class="olm-muted" role="status">'
-      + esc(state.syncMessage ? status + ' ' + state.syncMessage : status) + '</p></div><div class="olm-actions">'
+      : state.syncMessage || state.localError || (dirty ? 'Есть локальные правки.' : '');
+    if (!state.localOK) section.open = true;
+    $('.olm-secondary-body', section).innerHTML = '<div class="olm-actions">'
       + action('export','Экспорт JSON') + action('import','Импорт JSON',state.syncing ? ' disabled' : '')
       + action('sync','Синхронизировать', !GH.token || !dirty || state.loading || state.syncing ? ' disabled' : '')
-      + '</div></div><p class="olm-muted">Синхронизация записывает изменения в публичный репозиторий GitHub.'
-      + (GH.token ? '' : ' Подключить ключ можно во вкладке <a href="#mark">«Трекер»</a>.') + '</p>';
+      + '</div>' + (status ? '<p class="olm-muted" role="status">' + esc(status) + '</p>' : '')
+      + '<p class="olm-muted">Синхронизация публикует данные на GitHub.'
+      + (GH.token ? '' : ' <a href="#mark">Подключить ключ</a>.') + '</p>';
     drawConflicts();
   }
 
@@ -727,20 +718,21 @@ const Olmat = (() => {
   const newId = () => 'o-' + (crypto.randomUUID?.() || [...crypto.getRandomValues(new Uint32Array(4))].join('-'));
   const editDate = () => clampDate(TODAY);
 
-  function showNewWebinar(monday, extra) {
+  function showNewWebinar(monday) {
     const week = weekInfo(monday);
     const date = TODAY >= week.from && TODAY <= week.to ? TODAY : week.from;
-    openDialog(extra ? 'Сверхплановый вебинар' : 'Запланировать вебинар',
+    openDialog('Добавить вебинар',
       '<form class="olm-form"><label>Название' + textField('title', '', true) + '</label>'
       + '<div class="olm-form-cols"><label>Первый день' + dateField('date', date) + '</label>'
       + '<label>Формат<select class="inp" name="duration"><option value="two">2 дня</option>'
-      + '<option value="one">1 день</option></select></label></div><div class="olm-actions">'
+      + '<option value="one">1 день</option></select></label></div>'
+      + '<label class="olm-check"><input type="checkbox" name="extra"> Сверх плана</label><div class="olm-actions">'
       + saveButton('Добавить') + '</div></form>', form => {
         const date = form.get('date');
         const stages = form.get('duration') === 'two' ? ['day1', 'day2'] : ['one'];
         if (!validPlanDate(addD(date, stages.length - 1))) throw new Error('Последний этап должен быть не позже 14 марта.');
         const id = newId();
-        const updates = fields('webinars', id, {title:form.get('title').trim(), study:{status:'unknown',date:null}, homework:'unknown', extra});
+        const updates = fields('webinars', id, {title:form.get('title').trim(), study:{status:'unknown',date:null}, homework:'unknown', extra:form.has('extra')});
         stages.forEach((kind, i) => {
           const day = addD(date, i);
           updates.push(...fields('stages', id + '-' + kind, {webinar:id, kind, originalDate:day, schedule:{date:day,moves:[]}}));
@@ -861,9 +853,8 @@ const Olmat = (() => {
         place('olm-title').scrollIntoView({block:'start'});
         break;
       }
-      case 'focus-repeat': place('olm-topic-' + id).focus(); break;
-      case 'add-webinar': showNewWebinar(id, false); break;
-      case 'add-extra': showNewWebinar(id, true); break;
+      case 'toggle-repeat': saveRepeat(id, !state.data.days[id]?.repeatDone); break;
+      case 'add-webinar': showNewWebinar(id); break;
       case 'webinar': showWebinar(id); break;
       case 'edit-events': editEvents(); break;
       case 'close': place('olm-dialog').close(); break;
@@ -872,6 +863,16 @@ const Olmat = (() => {
       case 'import': place('olm-file').click(); break;
       case 'resolve': resolve(button); break;
     }
+  }
+
+  function saveRepeat(date, done) {
+    edit([makeChange('days', date, 'repeatDone', done)]);
+    const checkbox = place('olm-weeks').querySelector('[data-repeat="' + date + '"]');
+    const button = place('olm-weeks').querySelector('[data-action="toggle-repeat"][data-id="' + date + '"]');
+    checkbox.checked = done;
+    checkbox.closest('.olm-repeat').classList.toggle('is-done', done);
+    button.setAttribute('aria-pressed', done);
+    button.textContent = done ? 'Готово' : 'Отметить';
   }
 
   function handleChange(event) {
@@ -891,10 +892,7 @@ const Olmat = (() => {
       drawOverview();
       refreshWeek(hours);
     } else if (repeat) {
-      edit([makeChange('days', repeat, 'repeatDone', input.checked)]);
-      input.closest('.olm-repeat').classList.toggle('is-done', input.checked);
-      const link = place('olm-weeks').querySelector('[data-action="focus-repeat"][data-id="' + repeat + '"]');
-      if (link) link.textContent = input.checked ? 'Отмечено' : '15 мин';
+      saveRepeat(repeat, input.checked);
     } else if (stage) {
       const date = state.data.stages[stage].schedule.date;
       const doneOn = input.checked ? (date > TODAY ? editDate() : date) : null;
