@@ -243,8 +243,9 @@ function initTheme() {
 
 /* ===================== tabs ===================== */
 function initTabs() {
-  const tabFromHash = () => location.hash === '#mark' ? 'mark' : location.hash === '#habits' ? 'hab' : 'dyn';
-  const hashForTab = tab => tab === 'mark' ? '#mark' : tab === 'hab' ? '#habits' : '#';
+  const hashes = { mark:'#mark', hab:'#habits', olmat:'#olmat', dyn:'#' };
+  const tabFromHash = () => Object.keys(hashes).find(tab => hashes[tab] === location.hash) || 'dyn';
+  const hashForTab = tab => hashes[tab];
   const go = tab => {
     if (S.tab === 'mark' && tab !== 'mark' && isDirty() && !confirm('Отметки за день не сохранены. Уйти без сохранения?')) {
       history.replaceState(null, '', hashForTab(S.tab)); return;
@@ -254,6 +255,7 @@ function initTabs() {
     $('#view-dyn').hidden  = tab !== 'dyn';
     $('#view-hab').hidden  = tab !== 'hab';
     $('#view-mark').hidden = tab !== 'mark';
+    $('#view-olmat').hidden = tab !== 'olmat';
     $('.filters').hidden   = tab !== 'dyn';
     if (tab === 'hab' && !S.H) loadHabitToday();
     if (tab === 'mark' && !S.M) loadMark(TODAY);
@@ -265,6 +267,7 @@ function initTabs() {
 }
 
 function render() {
+  if (S.tab === 'olmat') return Olmat.render();
   if (S.tab === 'mark') return renderMark();
   if (S.tab === 'hab') return renderHabits();
   renderReview();
@@ -1016,14 +1019,14 @@ async function ghRead(file) {
   return { sha: j.sha, data: JSON.parse(b64dec(j.content)) };
 }
 /* запись с проверкой sha: если файл успели поменять с другого устройства — перечитать и повторить */
-async function ghSave(file, mutate, message) {
+async function ghSave(file, mutate, message, serialize = fmt) {
   let last;
   for (let i = 0; i < 3; i++) {
     const { sha, data } = await ghRead(file);
     const next = mutate(data);
     try {
       await ghApi(`/contents/${file}`, { method:'PUT', body: JSON.stringify({
-        message, content: b64enc(fmt(next)), sha, branch:'main' }) });
+        message, content: b64enc(serialize(next)), sha, branch:'main' }) });
       return next;
     } catch (e) { last = e; if (!/^(409|422)/.test(e.message)) throw e; }
   }

@@ -16,7 +16,8 @@
 <title>bobrov.dashbord</title>
 <link rel="preload" href="assets/fonts/Involve-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/Involve-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/style.css?v=5280bd4b">
+<link rel="stylesheet" href="assets/style.css?v=d84ee68a">
+<link rel="stylesheet" href="assets/olmat.css?v=d84ee68a">
 </head>
 <body>
 
@@ -38,6 +39,10 @@
       <button class="tab" data-tab="mark">
         <svg class="tab__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span class="tab__label">Трекер</span>
+      </button>
+      <button class="tab" data-tab="olmat">
+        <svg class="tab__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 19h16M6 16l4-10h4l4 10M8 12h8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="tab__label">Олмат</span>
       </button>
     </nav>
     <button class="icon-btn" id="themeBtn" title="Тема" aria-label="Переключить тему">
@@ -97,7 +102,7 @@
 
   <footer class="foot">
     Зоны: красная — меньше 50%, голубая — 50–75%, зелёная — 75% и выше
-    · <span id="build">сборка 13.12 10:50 · 5280bd4b</span>
+    · <span id="build">сборка 16.12 21:39 · d84ee68a</span>
   </footer>
 </main>
 
@@ -160,8 +165,30 @@
   </section>
 </main>
 
+<main class="wrap olmat" id="view-olmat" hidden>
+  <section class="card olmat-chart" aria-labelledby="olmat-title">
+    <header class="olm-heading">
+      <div><h1 id="olmat-title">Олмат</h1><p id="olm-horizon" class="olm-muted"></p></div>
+    </header>
+    <div id="olm-stats" class="olm-stats"></div>
+    <div id="olm-chart" aria-label="Часы подготовки"></div>
+  </section>
+  <section id="olm-events" class="card" aria-label="Следующие олимпиады" hidden></section>
+  <section id="olm-schedule" aria-labelledby="olm-schedule-title" hidden>
+    <header class="olm-heading"><div><h2 id="olm-schedule-title">Расписание по неделям</h2>
+      <p class="olm-muted">База на полную неделю — 35 часов и 4 вебинара.</p></div></header>
+    <div id="olm-weeks" class="olm-weeks"></div>
+  </section>
+  <section id="olm-archive" class="card" aria-label="ДЗ из архива" hidden></section>
+  <section id="olm-storage" class="card" aria-label="Хранение данных" hidden></section>
+  <section id="olm-conflicts" class="card" aria-label="Расхождения в данных" hidden></section>
+  <dialog id="olm-dialog" class="olm-dialog" aria-labelledby="olm-dialog-title"></dialog>
+  <input type="file" id="olm-file" accept=".json,application/json" hidden>
+</main>
+
 <div class="tip" id="tip" hidden></div>
 
-<script src="assets/app.js?v=5280bd4b"></script>
+<script src="assets/olmat.js?v=d84ee68a"></script>
+<script src="assets/app.js?v=d84ee68a"></script>
 </body>
 </html>
