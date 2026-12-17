@@ -54,9 +54,14 @@ const Olmat = (() => {
   const trackedMove = move => object(move) && validPlanDate(move.from) && validPlanDate(move.to) && validDate(move.on);
   const trackedSchedule = value => object(value) && validPlanDate(value.date)
     && Array.isArray(value.moves) && value.moves.every(trackedMove);
+  const egePlanValid = value => object(value) && titleValid(value.section) && Array.isArray(value.tasks)
+    && value.tasks.length > 0 && value.tasks.every(titleValid);
 
   const SCHEMA = {
-    days:{hours:hourValue, repeatTopic:s => notesValid(s, 200), repeatDone:b => typeof b === 'boolean'},
+    days:{
+      hours:hourValue, repeatTopic:s => notesValid(s, 200), repeatDone:b => typeof b === 'boolean',
+      egePlan:egePlanValid, egeDone:b => typeof b === 'boolean'
+    },
     webinars:{
       title:titleValid, study:trackedStudy, homework:trackedStatus,
       extra:b => typeof b === 'boolean', archive:b => typeof b === 'boolean'
@@ -567,8 +572,20 @@ const Olmat = (() => {
       + '<button type="button" class="olm-link" data-action="webinar" data-id="' + stage.webinar + '">'
       + esc(state.data.webinars[stage.webinar].title) + '</button> · перенесён на '
       + shortDate(stage.schedule.date) + '</div>').join('');
-    const entries = stages.length ? stages : [[null, null]];
-    return entries.map(([id, stage], index) => {
+    const dateCell = '<td class="olm-date"><time datetime="' + date + '"><b>' + dayName(date).split(',')[0]
+      + '</b><small>' + shortDate(date) + '</small></time></td>';
+    const hours = '<label class="olm-hours"><span class="olm-mobile-label">Часы</span><input class="inp" type="text" inputmode="decimal" enterkeyhint="done" placeholder="—" maxlength="5"'
+      + ' data-hours="' + date + '" aria-label="Часы за ' + long(date) + '" value="' + (day.hours == null ? '' : fmtHours(day.hours)) + '"> ч</label>';
+    const checkbox = (field, value, label, done) => '<label class="olm-stage-check"><input type="checkbox" data-' + field
+      + '="' + value + '" aria-label="' + esc(label) + '"' + (done ? ' checked' : '')
+      + '><span class="olm-mobile-label">Готово</span></label>';
+    const row = ({title, work, completion = '', done, first, ege = false}) => '<tr class="'
+      + (done ? 'is-done ' : '') + (ege ? 'olm-ege-row ' : '') + (first ? 'olm-first' : 'olm-extra-row') + '">'
+      + dateCell + '<td class="olm-title-cell">' + title + '</td><td class="olm-work-cell">' + work + '</td>'
+      + '<td class="olm-table-hours">' + (first ? hours : '') + '</td>'
+      + '<td class="olm-check-cell">' + completion + '</td></tr>';
+    const entries = stages.length ? stages : day.egePlan && !movedMarkup ? [] : [[null, null]];
+    const rows = entries.map(([id, stage], index) => {
       const first = index === 0;
       const webinar = stage && state.data.webinars[stage.webinar];
       const title = webinar ? '<button type="button" class="olm-link olm-webinar" data-action="webinar" data-id="' + stage.webinar + '">'
@@ -576,27 +593,34 @@ const Olmat = (() => {
         : '';
       const work = stage ? '<strong class="olm-phase">' + STEPS[stage.kind][0] + '</strong><small>' + STEPS[stage.kind][1] + '</small>'
         + (stage.originalDate !== date ? '<small>В исходном плане ' + shortDate(stage.originalDate) + '</small>' : '') : '';
-      const hours = '<label class="olm-hours"><span class="olm-mobile-label">Часы</span><input class="inp" type="text" inputmode="decimal" enterkeyhint="done" placeholder="—" maxlength="5"'
-        + ' data-hours="' + date + '" aria-label="Часы за ' + long(date) + '" value="' + (day.hours == null ? '' : fmtHours(day.hours)) + '"> ч</label>';
-      return '<tr class="' + (stage?.doneOn ? 'is-done ' : '') + (first ? 'olm-first' : 'olm-extra-row') + '">'
-        + '<td class="olm-date"><time datetime="' + date + '"><b>' + dayName(date).split(',')[0] + '</b><small>' + shortDate(date) + '</small></time></td>'
-        + '<td class="olm-title-cell">' + title + (first ? movedMarkup : '') + '</td><td class="olm-work-cell">' + work + '</td>'
-        + '<td class="olm-table-hours">' + (first ? hours : '') + '</td>'
-        + '<td class="olm-check-cell">' + (stage ? '<label class="olm-stage-check"><input type="checkbox" data-stage="' + id
-          + '" aria-label="' + esc(STEPS[stage.kind][0] + ' · ' + webinar.title + ' · ' + shortDate(date))
-          + '"' + (stage.doneOn ? ' checked' : '') + '><span class="olm-mobile-label">Готово</span></label>' : '') + '</td></tr>';
-    }).join('');
+      const completion = stage ? checkbox('stage', id, STEPS[stage.kind][0] + ' · ' + webinar.title + ' · ' + shortDate(date), stage.doneOn) : '';
+      return row({title:title + (first ? movedMarkup : ''), work, completion, done:stage?.doneOn, first});
+    });
+    if (day.egePlan) {
+      const {section, tasks} = day.egePlan;
+      const work = tasks.length === 1 ? esc(tasks[0])
+        : '<details class="olm-ege-tasks"><summary>' + tasks.length + ' ' + plural(tasks.length, ['задание', 'задания', 'заданий'])
+          + '</summary><ul>' + tasks.map(task => '<li>' + esc(task) + '</li>').join('') + '</ul></details>';
+      rows.push(row({
+        title:'<strong class="olm-ege-label">ЕГЭ</strong><small>' + esc(section) + '</small>', work,
+        completion:checkbox('ege', date, 'ЕГЭ за ' + long(date), day.egeDone), done:day.egeDone, first:!entries.length, ege:true
+      }));
+    }
+    return rows.join('');
   }
 
   function drawWeekBody(details, monday) {
     const {dates} = weekInfo(monday);
     const marker = dates.includes(NEW_PLAN);
+    const hasEge = dates.some(date => state.data.days[date]?.egePlan);
+    const heading = hasEge ? 'Занятия' : 'Вебинары';
     const body = $('.olm-week-body', details);
     body.innerHTML = '<section><h3 class="olm-section-label">Повторение · 15 минут</h3>'
       + '<div class="olm-repeats" style="--olm-days:' + dates.length + '">' + dates.map(repeatCard).join('') + '</div></section>'
-      + '<section><div class="olm-heading olm-work-title"><h3>Вебинары</h3>'
+      + '<section><div class="olm-heading olm-work-title"><h3>' + heading + '</h3>'
       + action('add-webinar','+ Вебинар','data-id="' + monday + '"') + '</div>'
-      + '<table class="olm-table" role="table" aria-label="Вебинары"><thead><tr><th scope="col">Дата</th><th scope="col">Вебинар</th><th scope="col">Что делать</th>'
+      + '<table class="olm-table" role="table" aria-label="' + heading + '"><thead><tr><th scope="col">Дата</th><th scope="col">'
+      + (hasEge ? 'Занятие' : 'Вебинар') + '</th><th scope="col">Что делать</th>'
       + '<th scope="col">Факт часов</th><th scope="col">Выполнено</th></tr></thead><tbody role="rowgroup">'
       + dates.map(date => (marker && date === NEW_PLAN ? '<tr class="olm-plan-start"><th colspan="5">Новый план · Физтех и Росатом</th></tr>' : '')
         + workRows(date)).join('') + '</tbody></table></section>';
@@ -637,6 +661,7 @@ const Olmat = (() => {
   function displayValue(change, value) {
     if (value === undefined || value === null || value === '') return 'Пусто';
     if (change.field === 'hours') return fmtHours(value) + ' ч';
+    if (change.field === 'egePlan') return value.section + ' · ' + value.tasks.join(' / ');
     if (change.field === 'study') return STATUS.study[value.status] + (value.date ? ' · ' + shortDate(value.date) : '');
     if (change.field === 'homework') return STATUS.homework[value];
     if (change.field === 'schedule') return long(value.date) + ' · переносов ' + value.moves.length;
@@ -645,7 +670,7 @@ const Olmat = (() => {
   }
 
   function conflictLabel(c) {
-    const labels = {hours:'Часы', repeatTopic:'Тема повторения', repeatDone:'Повторение', date:'Дата', title:'Название',
+    const labels = {hours:'Часы', repeatTopic:'Тема повторения', repeatDone:'Повторение', egePlan:'План ЕГЭ', egeDone:'ЕГЭ выполнено', date:'Дата', title:'Название',
       study:'Изучение', homework:'ДЗ', doneOn:'Выполнение', schedule:'Плановая дата', errors:'Ошибки',
       tasks:'Задачи для возврата', comment:'Комментарий', extra:'Сверх плана', hidden:'Скрыто', originalDate:'Исходная дата'};
     const record = own(state.data[c.section], c.id);
@@ -862,7 +887,7 @@ const Olmat = (() => {
 
   function handleChange(event) {
     const input = event.target;
-    const {hours, repeat, stage} = input.dataset;
+    const {hours, repeat, stage, ege} = input.dataset;
     if (hours) {
       const raw = input.value.trim();
       const value = raw === '' ? null : Number(raw.replace(',', '.'));
@@ -879,6 +904,9 @@ const Olmat = (() => {
     } else if (repeat) {
       edit([makeChange('days', repeat, 'repeatDone', input.checked)]);
       input.closest('.olm-repeat').classList.toggle('is-done', input.checked);
+    } else if (ege) {
+      edit([makeChange('days', ege, 'egeDone', input.checked)]);
+      input.closest('tr').classList.toggle('is-done', input.checked);
     } else if (stage) {
       const date = state.data.stages[stage].schedule.date;
       const doneOn = input.checked ? (date > TODAY ? editDate() : date) : null;
