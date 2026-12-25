@@ -1,7 +1,9 @@
 'use strict';
 
 const Olmat = (() => {
-  const START = '2026-12-25';
+  const START = '2026-12-24';
+  // First publication date used by the saved checkbox IDs for repeated tasks.
+  const REVIEW_ID_START = '2026-12-25';
   const FILE = 'data/olmat.json';
   const PREVIOUS_STORAGE = 'life-olmat-v1';
   const STORAGE = 'life-olmat-repeat-v1';
@@ -66,11 +68,11 @@ const Olmat = (() => {
     const count = Math.max(egeQueue.length, topicQueue.length);
     const rotation = items => [...new Map(items.map(item => [item.text, item])).values()];
 
-    function task(queue, pool, index, date, label) {
+    function task(queue, pool, index, label) {
       const scheduled = queue[index];
       if (scheduled) return {...scheduled, label};
       const item = pool[(index - queue.length) % pool.length];
-      return {id:'review-' + date + '-' + item.id, text:item.text, label};
+      return {id:'review-' + addD(REVIEW_ID_START, index) + '-' + item.id, text:item.text, label};
     }
 
     if (!parameters.length || !topics.length) return [];
@@ -80,8 +82,8 @@ const Olmat = (() => {
     return Array.from({length:count}, (_, index) => {
       const date = addD(START, index);
       return {date, tasks:[
-        task(egeQueue, egePool, index, date, 'Параметры ЕГЭ'),
-        task(topicQueue, topicPool, index, date, 'Повторение темы')
+        task(egeQueue, egePool, index, 'Параметры ЕГЭ'),
+        task(topicQueue, topicPool, index, 'Повторение темы')
       ]};
     });
   }
