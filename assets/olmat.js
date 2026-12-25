@@ -46,24 +46,28 @@ const Olmat = (() => {
   }
 
   function buildPlan(days) {
-    const parameters = [];
+    const ege = [];
     const topics = [];
     for (const date of Object.keys(days).sort()) {
       const {egePlan, egeDone, repeatTopic, repeatDone} = days[date];
-      if (Array.isArray(egePlan?.tasks) && /параметр|алгебр|график/i.test(egePlan.section)) {
+      if (Array.isArray(egePlan?.tasks)) {
         const isVideoNote = /видеоконспекты/i.test(egePlan.section);
+        const isRepetition = /^повторение/i.test(egePlan.section);
+        const isStereometry = /стереометрия/i.test(egePlan.section);
+        const label = isRepetition
+          ? (isStereometry ? 'Повторение стереометрии' : 'Повторение параметров ЕГЭ')
+          : (isStereometry ? 'Стереометрия ЕГЭ' : 'Параметры ЕГЭ');
         const parts = egePlan.tasks.flatMap((caption, index) => typeof caption === 'string'
           ? [{id:'ege-' + date + '-' + index, text:(isVideoNote ? 'Видеоконспект · ' : '') + caption}]
           : []);
-        if (parts.length) parameters.push({parts, done:egeDone === true,
-          label:/^повторение/i.test(egePlan.section) ? 'Повторение параметров ЕГЭ' : 'Параметры ЕГЭ'});
+        if (parts.length) ege.push({parts, label, done:egeDone === true});
       }
       if (typeof repeatTopic === 'string' && repeatTopic.trim()) {
         topics.push({parts:[{id:'topic-' + date, text:repeatTopic.trim()}], label:'Повторение темы', done:repeatDone === true});
       }
     }
 
-    const egeQueue = parameters.filter(item => !item.done);
+    const egeQueue = ege.filter(item => !item.done);
     const topicQueue = topics.filter(item => !item.done);
     const count = Math.max(egeQueue.length, topicQueue.length);
     const rotation = items => [...new Map(items.map(item => [item.parts.map(part => part.text).join('\n'), item])).values()];
@@ -76,8 +80,8 @@ const Olmat = (() => {
       return {label:item.label, parts:item.parts.map(part => ({...part, id:prefix + part.id}))};
     }
 
-    if (!parameters.length || !topics.length) return [];
-    const egePool = rotation(egeQueue.length ? egeQueue : parameters);
+    if (!ege.length || !topics.length) return [];
+    const egePool = rotation(egeQueue.length ? egeQueue : ege);
     const topicPool = rotation(topicQueue.length ? topicQueue : topics);
 
     return Array.from({length:count}, (_, index) => {
