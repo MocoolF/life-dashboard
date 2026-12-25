@@ -48,17 +48,17 @@ const Olmat = (() => {
   function buildPlan(days) {
     const ege = [];
     const topics = [];
+    const videoNotes = /(?:^|·\s*)видео[\s-]*конспект/i;
     for (const date of Object.keys(days).sort()) {
       const {egePlan, egeDone, repeatTopic, repeatDone} = days[date];
-      if (Array.isArray(egePlan?.tasks)) {
-        const isVideoNote = /видеоконспекты/i.test(egePlan.section);
+      if (Array.isArray(egePlan?.tasks) && !videoNotes.test(egePlan.section)) {
         const isRepetition = /^повторение/i.test(egePlan.section);
         const isStereometry = /стереометрия/i.test(egePlan.section);
         const label = isRepetition
           ? (isStereometry ? 'Повторение стереометрии' : 'Повторение параметров ЕГЭ')
           : (isStereometry ? 'Стереометрия ЕГЭ' : 'Параметры ЕГЭ');
-        const parts = egePlan.tasks.flatMap((caption, index) => typeof caption === 'string'
-          ? [{id:'ege-' + date + '-' + index, text:(isVideoNote ? 'Видеоконспект · ' : '') + caption}]
+        const parts = egePlan.tasks.flatMap((caption, index) => typeof caption === 'string' && !videoNotes.test(caption)
+          ? [{id:'ege-' + date + '-' + index, text:caption}]
           : []);
         if (parts.length) ege.push({parts, label, done:egeDone === true});
       }
