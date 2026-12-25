@@ -16,8 +16,8 @@
 <title>bobrov.dashbord</title>
 <link rel="preload" href="assets/fonts/Involve-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/Involve-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/style.css?v=48872525">
-<link rel="stylesheet" href="assets/olmat.css?v=48872525">
+<link rel="stylesheet" href="assets/style.css?v=0daee746">
+<link rel="stylesheet" href="assets/olmat.css?v=0daee746">
 </head>
 <body>
 
@@ -102,7 +102,7 @@
 
   <footer class="foot">
     Зоны: красная — меньше 50%, голубая — 50–75%, зелёная — 75% и выше
-    · <span id="build">сборка 17.12 08:44 · 48872525</span>
+    · <span id="build">сборка 25.12 09:11 · 0daee746</span>
   </footer>
 </main>
 
@@ -165,35 +165,14 @@
   </section>
 </main>
 
-<main class="wrap olmat" id="view-olmat" hidden>
-  <section class="card olmat-chart" aria-labelledby="olmat-title">
-    <header class="olm-heading">
-      <div><h1 id="olmat-title">Олмат</h1><p id="olm-horizon" class="olm-muted"></p></div>
-    </header>
-    <div id="olm-stats" class="olm-stats"></div>
-    <div id="olm-chart" aria-label="Часы подготовки"></div>
-  </section>
-  <section id="olm-events" class="card" aria-label="Следующие олимпиады" hidden></section>
-  <section id="olm-schedule" aria-labelledby="olm-schedule-title" hidden>
-    <header class="olm-heading"><h2 id="olm-schedule-title">Расписание по неделям</h2></header>
-    <div id="olm-weeks" class="olm-weeks"></div>
-  </section>
-  <details id="olm-archive" class="card olm-secondary" hidden>
-    <summary>ДЗ из архива</summary>
-    <div class="olm-secondary-body"></div>
-  </details>
-  <details id="olm-storage" class="card olm-secondary" hidden>
-    <summary>Данные и резервная копия</summary>
-    <div class="olm-secondary-body"></div>
-  </details>
-  <section id="olm-conflicts" class="card" aria-label="Расхождения в данных" hidden></section>
-  <dialog id="olm-dialog" class="olm-dialog" aria-labelledby="olm-dialog-title"></dialog>
-  <input type="file" id="olm-file" accept=".json,application/json" hidden>
+<main class="wrap wrap--narrow olmat" id="view-olmat" aria-labelledby="olmat-title" hidden>
+  <h1 id="olmat-title">Олмат</h1>
+  <div id="olm-days" class="olm-days"><p class="olm-message" role="status">Загружаю план…</p></div>
 </main>
 
 <div class="tip" id="tip" hidden></div>
 
-<script src="assets/olmat.js?v=48872525"></script>
-<script src="assets/app.js?v=48872525"></script>
+<script src="assets/olmat.js?v=0daee746"></script>
+<script src="assets/app.js?v=0daee746"></script>
 </body>
 </html>
