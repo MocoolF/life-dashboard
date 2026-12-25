@@ -64,7 +64,12 @@
   font-weight: 600;
 }
 
-.olm-task input:checked + span .olm-task-title {
+.olm-task--group { align-items: start; }
+.olm-task--group input { margin-top: 2px; }
+.olm-task-list { display: block; padding-left: 15px; }
+.olm-task-list .olm-task-title { display: list-item; margin-top: 4px; }
+
+.olm-task-title.is-done {
   color: var(--ink-2);
   text-decoration: line-through;
 }

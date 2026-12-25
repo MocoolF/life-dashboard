@@ -51,28 +51,29 @@ const Olmat = (() => {
     for (const date of Object.keys(days).sort()) {
       const {egePlan, egeDone, repeatTopic, repeatDone} = days[date];
       if (Array.isArray(egePlan?.tasks) && /параметр|алгебр|график/i.test(egePlan.section)) {
-        egePlan.tasks.forEach((caption, index) => {
-          if (typeof caption !== 'string') return;
-          const isVideoNote = /видеоконспекты/i.test(egePlan.section);
-          parameters.push({id:'ege-' + date + '-' + index, done:egeDone === true,
-            text:(isVideoNote ? 'Видеоконспект · ' : '') + caption});
-        });
+        const isVideoNote = /видеоконспекты/i.test(egePlan.section);
+        const parts = egePlan.tasks.flatMap((caption, index) => typeof caption === 'string'
+          ? [{id:'ege-' + date + '-' + index, text:(isVideoNote ? 'Видеоконспект · ' : '') + caption}]
+          : []);
+        if (parts.length) parameters.push({parts, done:egeDone === true,
+          label:/^повторение/i.test(egePlan.section) ? 'Повторение параметров ЕГЭ' : 'Параметры ЕГЭ'});
       }
       if (typeof repeatTopic === 'string' && repeatTopic.trim()) {
-        topics.push({id:'topic-' + date, text:repeatTopic.trim(), done:repeatDone === true});
+        topics.push({parts:[{id:'topic-' + date, text:repeatTopic.trim()}], label:'Повторение темы', done:repeatDone === true});
       }
     }
 
     const egeQueue = parameters.filter(item => !item.done);
     const topicQueue = topics.filter(item => !item.done);
     const count = Math.max(egeQueue.length, topicQueue.length);
-    const rotation = items => [...new Map(items.map(item => [item.text, item])).values()];
+    const rotation = items => [...new Map(items.map(item => [item.parts.map(part => part.text).join('\n'), item])).values()];
 
-    function task(queue, pool, index, label) {
+    function task(queue, pool, index) {
       const scheduled = queue[index];
-      if (scheduled) return {...scheduled, label};
+      if (scheduled) return scheduled;
       const item = pool[(index - queue.length) % pool.length];
-      return {id:'review-' + addD(REVIEW_ID_START, index) + '-' + item.id, text:item.text, label};
+      const prefix = 'review-' + addD(REVIEW_ID_START, index) + '-';
+      return {label:item.label, parts:item.parts.map(part => ({...part, id:prefix + part.id}))};
     }
 
     if (!parameters.length || !topics.length) return [];
@@ -82,8 +83,8 @@ const Olmat = (() => {
     return Array.from({length:count}, (_, index) => {
       const date = addD(START, index);
       return {date, tasks:[
-        task(egeQueue, egePool, index, 'Параметры ЕГЭ'),
-        task(topicQueue, topicPool, index, 'Повторение темы')
+        task(egeQueue, egePool, index),
+        task(topicQueue, topicPool, index)
       ]};
     });
   }
@@ -97,10 +98,25 @@ const Olmat = (() => {
 
     list().innerHTML = plan.map(({date, tasks}) =>
       '<section class="card olm-day"><h2><time datetime="' + date + '">' + dayName(date) + '</time></h2>'
-      + tasks.map(({id, label, text}) => '<label class="olm-task"><input type="checkbox" data-task="' + id + '"'
-        + (marks.has(id) ? ' checked' : '') + '><span><span class="olm-task-kind">' + label
-        + '</span><span class="olm-task-title">' + esc(text) + '</span></span></label>').join('')
+      + tasks.map(({label, parts}) => {
+        const group = parts.length > 1;
+        return '<label class="olm-task' + (group ? ' olm-task--group' : '') + '"><input type="checkbox" data-task="'
+          + parts.map(part => part.id).join(' ') + '"><span><span class="olm-task-kind">' + label + '</span>'
+          + '<span' + (group ? ' role="list" class="olm-task-list"' : '') + '>'
+          + parts.map(({id, text}) => '<span' + (group ? ' role="listitem"' : '') + ' class="olm-task-title" data-part="' + id + '">'
+            + esc(text) + '</span>').join('') + '</span></span></label>';
+      }).join('')
       + '</section>').join('');
+    list().querySelectorAll('[data-task]').forEach(updateMark);
+  }
+
+  function updateMark(input) {
+    const ids = input.dataset.task.split(' ');
+    input.checked = ids.every(id => marks.has(id));
+    input.indeterminate = !input.checked && ids.some(id => marks.has(id));
+    input.closest('.olm-task').querySelectorAll('[data-part]').forEach(part => {
+      part.classList.toggle('is-done', marks.has(part.dataset.part));
+    });
   }
 
   async function fetchDays() {
@@ -140,23 +156,24 @@ const Olmat = (() => {
     });
     list().addEventListener('change', event => {
       const input = event.target;
-      const id = input.dataset.task;
-      if (!id) return;
+      if (!input.dataset.task) return;
       marks = savedMarks();
-      if (input.checked) marks.add(id);
-      else marks.delete(id);
+      for (const id of input.dataset.task.split(' ')) {
+        if (input.checked) marks.add(id);
+        else marks.delete(id);
+      }
       try {
         saveLocal();
       } catch {
-        input.checked = !input.checked;
         marks = savedMarks();
         toast('Не удалось сохранить отметку в браузере.');
       }
+      updateMark(input);
     });
     addEventListener('storage', event => {
       if (event.key !== STORAGE) return;
       marks = savedMarks();
-      list().querySelectorAll('[data-task]').forEach(input => { input.checked = marks.has(input.dataset.task); });
+      list().querySelectorAll('[data-task]').forEach(updateMark);
     });
     load();
   }
