@@ -176,5 +176,5 @@
  {"date":"2026-12-22","h":{"wake":false,"run":true,"math":false,"nosocial":false,"sleep":true,"planirovanie_do_9_00":true},"done":6,"planned":15,"k":[{"d":true},{"d":false},{"d":false}]},
  {"date":"2026-12-23","h":{"wake":true,"run":true,"math":true,"nosocial":false,"sleep":false,"planirovanie_do_9_00":true},"done":8,"planned":9,"k":[{"d":true},{"d":true},{"d":true}]},
  {"date":"2026-12-24","h":{"wake":false,"run":true,"math":false,"nosocial":false,"sleep":false,"planirovanie_do_9_00":false},"done":6,"planned":6,"k":[{"d":true},{"d":true},{"d":true}]},
- {"date":"2026-12-25","h":{"wake":true,"run":true,"planirovanie_do_9_00":true,"math":false,"nosocial":false,"sleep":false}}
+ {"date":"2026-12-25","h":{"wake":true,"run":true,"math":true,"nosocial":true,"sleep":false,"planirovanie_do_9_00":true},"done":3,"planned":3,"k":[{"d":true},{"d":true},{"d":true}]}
 ]
